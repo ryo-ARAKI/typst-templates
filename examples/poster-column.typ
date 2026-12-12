@@ -4,9 +4,7 @@
 
 #let metadata = (
   text-font: "Noto Sans CJK JP",
-  cjk-font: "Noto Sans CJK JP",
   title: [*カラムポスター機能カタログ*],
-  subtitle: [],
   authors: (
     (
       name: [荒木亮],
@@ -19,9 +17,6 @@
       email: [],
     ),
   ),
-  date: [],
-  summary: [],
-  abstract: [],
   venue: [Template Showcase$at$Local Workspace, 2026-03-12],
   logo-relative-width: 20%,
   logo: poster-logo-strip(
@@ -64,8 +59,6 @@
 )
 
 #show: poster-column-theme.with(config: metadata)
-#setup-poster(config: metadata)
-#show ref: poster-citation-ref.with(config: metadata)
 #poster-column-title()
 
 #columns(

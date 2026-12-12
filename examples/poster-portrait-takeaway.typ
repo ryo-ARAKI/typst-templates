@@ -4,9 +4,7 @@
 
 #let metadata = (
   text-font: "Noto Sans CJK JP",
-  cjk-font: "Noto Sans CJK JP",
   title: [*Portrait A0 Takeaway Feature Catalog*],
-  subtitle: [],
   authors: (
     (
       name: [荒木亮],
@@ -19,9 +17,6 @@
       email: [],
     ),
   ),
-  date: [],
-  summary: [],
-  abstract: [],
   venue: [Template Showcase$at$Local Workspace, 2026-06-20],
   acknowledgements: [Acknowledgements: JSPS KAKENHI JP00H00000],
   logo-relative-width: 20%,
@@ -277,8 +272,6 @@
 })
 
 #show: poster-portrait-takeaway-theme.with(config: metadata)
-#setup-poster(config: metadata)
-#show ref: poster-citation-ref.with(config: metadata)
 
 #poster-portrait-takeaway(
   palette: solarized_magenta_palette,

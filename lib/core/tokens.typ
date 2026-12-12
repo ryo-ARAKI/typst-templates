@@ -17,8 +17,6 @@
   document-sans-cjk: "IPAexGothic",
   ui: "Cabin",
   code: "Noto Sans Mono",
-  math: "Latin Modern Math",
-  cjk: "Noto Sans CJK JP",
 )
 
 #let slide-palette = (
@@ -30,11 +28,6 @@
   purple: rgb("#B07AA1"),
   brown: rgb("#9C755F"),
   gray: rgb("#BAB0AC"),
-)
-
-#let spacing = (
-  block-gap: 1.2em,
-  poster-margin: 1cm,
 )
 
 #let document-defaults = (
@@ -49,21 +42,12 @@
   equation-numbering: "(1)",
   title: "文書のタイトル",
   authors: ((name: "荒木亮", affiliation: "東京理科大学", email: "araki.ryo@rs.tus.ac.jp"),),
-  subtitle: [],
-  summary: [],
   abstract: [文書の要旨．],
-  venue: [],
-  logo: [],
-  bibliography: "/starters/biblio.bib",
-  bibliography-style: "harvard-cite-them-right",
-  bibliography-full: true,
   date: datetime.today().display(),
 )
 
 #let slide-defaults = (
   text-font: fonts.at("ui"),
-  cjk-font: fonts.at("cjk"),
-  math-font: fonts.at("math"),
   code-font: fonts.at("code"),
   title: [Presentation title\ ...continued to the second line],
   subtitle: [Subtitle],
@@ -77,9 +61,6 @@
   logo: "",
   logo-position: "right-bottom",
   summary: [#("presenter")#sym.at#("subtitle")],
-  abstract: [],
-  venue: [],
-  bibliography: none,
   datetime-format: auto,
   footer-a: auto,
   footer-columns: (45%, 45%, 10%),
@@ -90,15 +71,9 @@
 
 #let poster-defaults = (
   text-font: fonts.at("ui"),
-  cjk-font: fonts.at("cjk"),
-  math-font: fonts.at("math"),
-  box-spacing: spacing.at("block-gap"),
+  box-spacing: 1.2em,
   title: [*Title of the poster*],
   authors: ((name: [Presenter name], affiliation: [Institution], email: [`email@address`]),),
-  subtitle: [],
-  date: [],
-  summary: [],
-  abstract: [],
   venue: [#("Conference name")#sym.at~Conference venue, October 1--10, 2025],
   logo: [],
   logo-relative-width: none,

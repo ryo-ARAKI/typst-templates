@@ -2,7 +2,6 @@
 
 #let metadata = (
   title: "文書のタイトル",
-  subtitle: [],
   authors: (
     (
       name: "荒木亮",
@@ -11,10 +10,7 @@
     ),
   ),
   date: datetime.today().display(),
-  summary: [],
   abstract: [文書の要旨．],
-  venue: [],
-  logo: [],
   bibliography: "/starters/biblio.bib",
 )
 
@@ -27,6 +23,6 @@
 
 === 小節
 
-参考文献の引用~#citep(<Tanogami2024_information>)．
+参考文献の引用~#cite(<Tanogami2024_information>)．
 
-#bibliography-list-from(path: metadata.at("bibliography"), config: metadata)
+#bibliography(metadata.bibliography, style: "harvard-cite-them-right", full: true)

@@ -4,7 +4,6 @@
 
 #let metadata = (
   title: "Document Catalog",
-  subtitle: [],
   authors: (
     (
       name: "Ryo Araki",
@@ -13,15 +12,10 @@
     ),
   ),
   date: datetime.today().display(),
-  summary: [],
   abstract: [
     日本語文書 preset、数式、注釈、参考文献まわりの機能カタログ．
   ],
-  venue: [],
-  logo: [],
   bibliography: "/starters/biblio.bib",
-  bibliography-style: "harvard-cite-them-right",
-  bibliography-full: true,
 )
 
 #show: setup-document.with(config: metadata)
@@ -70,6 +64,6 @@ $
 
 == 参考文献
 
-参考文献の引用~#citep(<Tanogami2024_information>)．
+参考文献の引用~#cite(<Tanogami2024_information>)．
 
-#bibliography-list-from(path: metadata.at("bibliography"), config: metadata)
+#bibliography(metadata.bibliography, style: "harvard-cite-them-right", full: true)

@@ -12,10 +12,6 @@
   ),
   date: datetime.today(),
   summary: [catalog$at$slide],
-  abstract: [],
-  venue: [],
-  logo: [],
-  bibliography: none,
 )
 
 #show: slide-theme.with(config: metadata)

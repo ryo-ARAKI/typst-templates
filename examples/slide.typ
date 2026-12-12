@@ -2,7 +2,6 @@
 
 #let metadata = (
   text-font: "Noto Sans CJK JP",
-  cjk-font: "Noto Sans CJK JP",
   title: [スライド機能カタログ],
   subtitle: [実装済み要素の一覧],
   authors: (
@@ -19,9 +18,6 @@
   ),
   date: datetime.today(),
   summary: [catalog$at$slide],
-  abstract: [],
-  venue: [],
-  logo: [],
   logo-position: "right-bottom",
   equation-numbering: "referenced-only",
   equation-numbering-pattern: "(1)",

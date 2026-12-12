@@ -4,7 +4,7 @@ set -euo pipefail
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 failures=0
 
-for tool in typst rg awk mktemp pdftotext; do
+for tool in typst rg awk mktemp pdftotext qpdf; do
   if ! command -v "$tool" > /dev/null; then
     printf 'FAIL [environment] required command: %s\n' "$tool" >&2
     exit 1
@@ -32,7 +32,7 @@ if [[ ! "$version" =~ ^([0-9]+)\.([0-9]+)\. ]] ||
   exit 1
 fi
 for font in 'Libertinus Serif' IPAexMincho 'Liberation Sans' IPAexGothic \
-  Cabin 'Noto Sans CJK JP' 'Latin Modern Math' 'Noto Sans Mono' 'Adobe Blank'; do
+  Cabin 'Noto Sans' 'Noto Sans CJK JP' 'Noto Sans Mono'; do
   if ! rg -Fx "$font" "$tmp_dir/fonts.txt" > /dev/null; then
     printf 'FAIL [environment] missing font: %s\n' "$font" >&2
     failures=$((failures + 1))
@@ -77,7 +77,7 @@ fi
 if TMPDIR="$tmp_dir" bash "$repo_root/script/check-document-bibliography.sh" \
   > "$tmp_dir/document-bibliography.log" 2>&1; then
   printf 'PASS [compile] document bibliography / README examples (bibliography checker)\n'
-  printf 'PASS [semantic] document bibliography config / styles / selection / relocation / diagnostics\n'
+  printf 'PASS [semantic] document bibliography styles / selection / relocation / diagnostics\n'
   printf 'PASS [link] document body citations point to the cited bibliography entry\n'
 else
   # Keep the focused checker's compile / semantic / link / environment labels.
@@ -207,8 +207,8 @@ cat > "$tmp_dir/authors-normalization.typ" <<EOF
 #assert.eq(many.len(), 2)
 #assert.eq(many.at(1), (name: [Bob], affiliation: "Lab", email: []))
 #for preset in (document-config, slide-config, poster-config) {
-  assert(preset().metadata.authors.len() > 0)
-  assert.eq(preset(overrides: (authors: (),)).metadata.authors, ())
+  assert(preset().authors.len() > 0)
+  assert.eq(preset(overrides: (authors: (),)).authors, ())
 }
 EOF
 compile_case 'authors normalization assertions' "$tmp_dir/authors-normalization.typ" "$tmp_dir/authors-normalization.pdf" / semantic
@@ -222,11 +222,19 @@ cat > "$tmp_dir/authors-document.typ" <<EOF
 #document-title(config: empty)
 Body.
 #pagebreak()
-#let many = (title: [Multiple authors document], authors: ((name: [*Alice*], affiliation: "Institute", email: "alice@example.com"), (name: "Bob", affiliation: [Lab])), date: [], abstract: [])
+#let many = (title: [Multiple authors document], authors: ((name: [Alice *Smith*], affiliation: "Institute", email: "alice@example.com"), (name: "Bob", affiliation: [Lab])), date: [], abstract: [])
 #document-title(config: many)
 Body.
 EOF
 compile_case 'empty / content authors document titles' "$tmp_dir/authors-document.typ" "$tmp_dir/authors-document.pdf" /
+if [[ -f "$tmp_dir/authors-document.pdf" ]]; then
+  if qpdf --json "$tmp_dir/authors-document.pdf" > "$tmp_dir/authors-document.json" &&
+     rg -q '"/Author":.*Alice Smith, Bob' "$tmp_dir/authors-document.json"; then
+    printf 'PASS [semantic] PDF author names preserve spaces across formatting\n'
+  else
+    report_failure 'PDF author names' "$tmp_dir/authors-document.json" semantic
+  fi
+fi
 
 cat > "$tmp_dir/authors-slide.typ" <<EOF
 #import "$repo_root/lib/presets/slide.typ": *
@@ -236,7 +244,7 @@ EOF
 compile_case 'empty authors slide title' "$tmp_dir/authors-slide.typ" "$tmp_dir/authors-slide.pdf" /
 
 check_authors_diagnostic() {
-  local name="$1" config="$2" scope="$3" reason="$4"
+  local name="$1" config="$2"
   local input="$tmp_dir/$name.typ" log="$tmp_dir/$name.log"
   printf '#import "%s/lib/core/config.typ": slide-config\n#slide-config(overrides: %s)\n' \
     "$repo_root" "$config" > "$input"
@@ -245,20 +253,14 @@ check_authors_diagnostic() {
     failures=$((failures + 1))
     return
   fi
-  # Check only actual error lines for the public scope, reason and migration.
-  # Do not match source excerpts, stack frames, line numbers or full messages.
-  local diagnostic
-  diagnostic="$(rg '^error:' "$log" || true)"
-  if [[ "$diagnostic" == *"$scope"* && "$diagnostic" == *"$reason"* &&
-        "$diagnostic" == *'authors:'* && "$diagnostic" == *'name:'* ]]; then
+  if rg -q '^error:.*metadata\.authors must be an array of author dictionaries' "$log"; then
     printf 'PASS [semantic] %s diagnostic\n' "$name"
   else
     report_failure "$name diagnostic" "$log" semantic
   fi
 }
-check_authors_diagnostic legacy-author '(author: [Alice], authors: (),)' metadata.author 'no longer supported'
-check_authors_diagnostic scalar-authors '(authors: [Alice],)' metadata.authors 'array of author dictionaries'
-check_authors_diagnostic positional-authors '(authors: ([Alice], [Institute], [alice@example.com]),)' metadata.authors 'array of author dictionaries'
+check_authors_diagnostic scalar-authors '(authors: [Alice],)'
+check_authors_diagnostic positional-authors '(authors: ([Alice], [Institute], [alice@example.com]),)'
 
 # One representative input protects referenced-only selection, display order,
 # forward/back/repeated references and Touying pause/repeat. Inspect rendered
@@ -266,7 +268,7 @@ check_authors_diagnostic positional-authors '(authors: ([Alice], [Institute], [a
 cat > "$tmp_dir/equation-numbering.typ" <<EOF
 #import "$repo_root/lib/presets/slide.typ": *
 #show: slide-theme.with(config: (
-  text-font: "Noto Sans CJK JP", cjk-font: "Noto Sans CJK JP",
+  text-font: "Noto Sans CJK JP",
   title: [Reference numbering], date: datetime(year: 2026, month: 10, day: 2),
   equation-numbering: "referenced-only",
   equation-numbering-pattern: sys.inputs.at("pattern", default: "(1)"),

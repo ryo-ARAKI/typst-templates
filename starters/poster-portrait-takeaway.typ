@@ -2,9 +2,7 @@
 
 #let metadata = (
   text-font: "Noto Sans CJK JP",
-  cjk-font: "Noto Sans CJK JP",
   title: [*Portrait Takeaway Poster*],
-  subtitle: [],
   authors: (
     (
       name: [Ryo Araki],
@@ -17,12 +15,8 @@
     //   email: [araki.ryo$at$rs.tus.ac.jp],
     // ),
   ),
-  date: [],
-  summary: [],
-  abstract: [],
   venue: [Template Showcase$at$Local Workspace, 2026-06-20],
   acknowledgements: [Acknowledgements: JSPS KAKENHI JP00H00000],
-  logo: [],
   bibliography: "/starters/biblio.bib",
 )
 
@@ -62,8 +56,6 @@
 })
 
 #show: poster-portrait-takeaway-theme.with(config: metadata)
-#setup-poster(config: metadata)
-#show ref: poster-citation-ref.with(config: metadata)
 
 #poster-portrait-takeaway(
   palette: palette,

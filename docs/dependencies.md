@@ -14,13 +14,13 @@
 - `@preview/cjk-spacer:0.2.1`
   Automatic spacing between CJK and Latin text in all presets.
 - `@preview/pinit:0.2.2`
-  Equation annotation pins and arrows.
+  Equation annotation pins and arrows. The slide and poster adapters export these helpers. The document example imports them explicitly.
 - `@preview/physica:0.9.8`
   Physics-oriented math shortcuts used in examples.
 - `@preview/cetz:0.5.2`
-  Drawing utilities used by slide and poster examples.
+  Drawing utilities and axis-label overlays shared by all three presets.
 - `@preview/showybox:2.0.4`
-  Highlight box for poster callouts.
+  Highlight boxes for slide and poster callouts.
 
 ## Support Packages
 
@@ -36,6 +36,7 @@
 ## Built-in Bibliography
 
 - Document sources use Typst's built-in `cite` and `bibliography`. The document starter and example specify `style: "harvard-cite-them-right"` and `full: true` at the call site.
+- Both A0 themes register a configured BibTeX file with Typst. Their compact inline format uses literal fields and the local journal abbreviation table.
 - See the [document bibliography examples](../README.md#document-の参考文献) for citation styles and path resolution.
 
 ## Optional Command-Line Tools

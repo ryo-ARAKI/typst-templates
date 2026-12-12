@@ -4,7 +4,6 @@
 
 #let metadata = (
   title: "Document Catalog",
-  subtitle: [],
   authors: (
     (
       name: "Ryo Araki",
@@ -13,12 +12,9 @@
     ),
   ),
   date: datetime.today().display(),
-  summary: [],
   abstract: [
     日本語文書 preset、数式、注釈、参考文献まわりの機能カタログ．
   ],
-  venue: [],
-  logo: [],
   bibliography: "/starters/biblio.bib",
 )
 

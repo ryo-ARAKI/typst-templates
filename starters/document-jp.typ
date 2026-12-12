@@ -2,7 +2,6 @@
 
 #let metadata = (
   title: "文書のタイトル",
-  subtitle: [],
   authors: (
     (
       name: "荒木亮",
@@ -11,10 +10,7 @@
     ),
   ),
   date: datetime.today().display(),
-  summary: [],
   abstract: [文書の要旨．],
-  venue: [],
-  logo: [],
   bibliography: "/starters/biblio.bib",
 )
 

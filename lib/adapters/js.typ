@@ -1,7 +1,5 @@
 #import "@preview/js:0.1.3": *
 #import "../core/config.typ": document-config
-#import "../core/locale.typ": wrap-block-equation
-#import "../components/math.typ": apply-inline-japanese-math-spacing
 
 #let _js-document-layout(resolved, body) = {
   show: js.with(
@@ -19,8 +17,6 @@
     cols: 1,
   )
   set par(justify: resolved.at("justify"))
-  wrap-block-equation()
-  apply-inline-japanese-math-spacing()
   body
 }
 
@@ -28,7 +24,7 @@
   if type(value) == str {
     value
   } else if type(value) == content {
-    if value.func() == linebreak {
+    if value.func() == linebreak or value.func() == [ ].func() {
       " "
     } else if value.has("text") {
       value.text
@@ -46,25 +42,11 @@
   }
 }
 
-#let authors-for-js(authors) = {
-  let mapped = authors.map(author => (
-    author.at("name", default: []),
-    author.at("affiliation", default: []),
-    author.at("email", default: []),
-  ))
-  // js uses an inline tuple for one author and a table for each of several.
-  if mapped.len() == 0 {
-    ""
-  } else if mapped.len() == 1 {
-    mapped.first()
-  } else {
-    mapped
-  }
-}
-
 #let document-title(config: none) = {
   let resolved = document-config(overrides: config)
-  let authors = authors-for-js(resolved.authors)
+  let authors = resolved.authors.map(a => (a.name, a.affiliation, a.email))
+  // A single author's fields sit side by side. Multiple authors get one table each.
+  let cells = if authors.len() == 1 { authors.first() } else { authors }
   // js.maketitle couples visible author content to the string-only PDF field.
   // Keep its title layout and boxtable while passing plain names to the PDF.
   set document(
@@ -79,14 +61,7 @@
     #v(2em)
     #text(1.7em, resolved.title)
     #v(1.5em)
-    #pad(
-      x: 2em,
-      if type(authors) == array {
-        authors.map(boxtable).join("      ")
-      } else {
-        authors
-      },
-    )
+    #pad(x: 2em, cells.map(boxtable).join("      ", default: ""))
     #v(1em)
     #resolved.date
     #v(1.5em)

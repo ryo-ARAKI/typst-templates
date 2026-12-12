@@ -1,15 +1,6 @@
 #import "@preview/pinit:0.2.2": *
-#import "../core/locale.typ": jp-spacing
 
 #let colormath(math, color) = text(fill: color, math)
-
-#let apply-math-font(font: "Latin Modern Math") = {
-  show math.equation: set text(font: font)
-}
-
-#let apply-block-equation-spacing(spacing: 0.7em) = {
-  show math.equation.where(block: true): set block(spacing: spacing)
-}
 
 // Query the original labeled equations, not the unlabelled rendered copies.
 // Touying repeats equations across subslides, so each label occupies one slot.
@@ -45,10 +36,6 @@
     }
   }
   body
-}
-
-#let apply-inline-japanese-math-spacing() = {
-  show math.equation.where(block: false): it => jp-spacing(it)
 }
 
 #let pinit-highlight-equation-from(

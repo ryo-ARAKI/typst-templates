@@ -2,9 +2,10 @@
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
-tmp_dir="${TMPDIR:-/tmp}/poster-portrait-takeaway-api-check"
-
-mkdir -p "$tmp_dir"
+tmp_dir="$(mktemp -d "${TMPDIR:-/tmp}/poster-portrait-takeaway-api-check.XXXXXX")"
+tmp_dir="$(cd "$tmp_dir" && pwd -P)"
+printf 'Artifacts: %s\n' "$tmp_dir"
+cd "$repo_root"
 
 compile_repo_doc() {
   local input="$1"
@@ -47,68 +48,28 @@ expect_fail() {
   fi
 }
 
-common_prefix=$(printf "%s\n" \
-  "#import \"$repo_root/lib/presets/poster.typ\": *" \
-  "" \
-  "#let metadata = (" \
-  "  text-font: \"Noto Sans CJK JP\"," \
-  "  cjk-font: \"Noto Sans CJK JP\"," \
-  "  title: [*API Check*]," \
-  "  authors: ((name: [Ryo Araki], affiliation: [Typst Templates], email: []),)," \
-  "  venue: [API Check]," \
-  "  acknowledgements: []," \
-  "  bibliography: none," \
-  ")" \
-  "" \
-  "#show: poster-portrait-takeaway-theme.with(config: metadata)" \
+# Each case varies only the arguments relevant to that contract.
+write_layout_case() {
+  local name="$1" options="$2"
+  cat > "$tmp_dir/$name.typ" <<EOF
+#import "$repo_root/lib/presets/poster.typ": *
+#show: poster-portrait-takeaway-theme.with(config: (
+  text-font: "Noto Sans CJK JP", title: [*API Check*], venue: [API Check],
+  authors: ((name: [Ryo Araki], affiliation: [Typst Templates]),),
+))
+#let upper-row = (title: [Upper], figure: [Upper figure], note: [Upper note], figure-side: left)
+#let lower-row = (title: [Lower], figure: [Lower figure], note: [Lower note], figure-side: right)
+#let options = (
+  headline-takeaway: [Headline], headline-detail: [Detail],
+  sections: (upper-row, lower-row),
+  conclusion-takeaway: [Conclusion], conclusion-detail: [Detail],
 )
-valid_args='
-  headline-takeaway: [Headline],
-  headline-detail: [Detail],
-  sections: (
-    (
-      title: [Upper],
-      figure: [Upper figure],
-      note: [Upper note],
-      figure-side: left,
-    ),
-    (
-      title: [Lower],
-      figure: [Lower figure],
-      note: [Lower note],
-      figure-side: right,
-    ),
-  ),
-  conclusion-takeaway: [Conclusion],
-  conclusion-detail: [Detail],
-'
+#poster-portrait-takeaway(..(options + ($options,)))
+EOF
+}
 
-write_case "$tmp_dir/valid-theme.typ" "$common_prefix
-#poster-portrait-takeaway(
-  theme: \"wine\",
-  headline-takeaway: [Headline],
-  headline-detail: [Detail],
-  sections: (
-    (
-      title: [Upper],
-      figure: [Upper figure],
-      note: [Upper note],
-      figure-side: left,
-    ),
-    (
-      title: [Lower],
-      figure: [Lower figure],
-      note: [Lower note],
-      figure-side: right,
-    ),
-  ),
-  conclusion-takeaway: [Conclusion],
-  conclusion-detail: [Detail],
-)
-"
-
-write_case "$tmp_dir/valid-palette.typ" "$common_prefix
-#poster-portrait-takeaway(
+write_layout_case valid-theme 'theme: "wine"'
+write_layout_case valid-palette '
   palette: (structure: red),
   title-style: (
     height: 7%,
@@ -123,8 +84,6 @@ write_case "$tmp_dir/valid-palette.typ" "$common_prefix
     text-size: 30pt,
     gutter: 0.8cm,
   ),
-  headline-takeaway: [Headline],
-  headline-detail: [Detail],
   note-style: (
     text-size: 34pt,
     leading: 0.72em,
@@ -163,139 +122,26 @@ write_case "$tmp_dir/valid-palette.typ" "$common_prefix
       ],
     ),
   ),
-  figure-heights: (1fr, 1.2fr, 0.8fr),
-  conclusion-takeaway: [Conclusion],
-  conclusion-detail: [Detail],
-)
-"
+  figure-heights: (1fr, 1.2fr, 0.8fr)'
 
-write_case "$tmp_dir/invalid-theme-palette.typ" "$common_prefix
-#poster-portrait-takeaway(
-  theme: \"wine\",
-  palette: (structure: red),
-  $valid_args
-)
-"
-
-write_case "$tmp_dir/invalid-one-section.typ" "$common_prefix
-#poster-portrait-takeaway(
-  headline-takeaway: [Headline],
-  headline-detail: [Detail],
-  sections: (
-    (
-      figure: [Only figure],
-      note: [Only note],
-    ),
-  ),
-  conclusion-takeaway: [Conclusion],
-  conclusion-detail: [Detail],
-)
-"
-
-write_case "$tmp_dir/invalid-figure-heights-length.typ" "$common_prefix
-#poster-portrait-takeaway(
-  headline-takeaway: [Headline],
-  headline-detail: [Detail],
-  sections: (
-    (
-      figure: [Upper figure],
-      note: [Upper note],
-    ),
-    (
-      figure: [Lower figure],
-      note: [Lower note],
-    ),
-  ),
-  figure-heights: (1fr, 1fr, 1fr),
-  conclusion-takeaway: [Conclusion],
-  conclusion-detail: [Detail],
-)
-"
-
-write_case "$tmp_dir/invalid-missing-figure.typ" "$common_prefix
-#poster-portrait-takeaway(
-  headline-takeaway: [Headline],
-  headline-detail: [Detail],
-  sections: (
-    (
-      note: [Upper note],
-    ),
-    (
-      figure: [Lower figure],
-      note: [Lower note],
-    ),
-  ),
-  conclusion-takeaway: [Conclusion],
-  conclusion-detail: [Detail],
-)
-"
-
-write_case "$tmp_dir/invalid-figure-side.typ" "$common_prefix
-#poster-portrait-takeaway(
-  headline-takeaway: [Headline],
-  headline-detail: [Detail],
-  sections: (
-    (
-      figure: [Upper figure],
-      note: [Upper note],
-      figure-side: top,
-    ),
-    (
-      figure: [Lower figure],
-      note: [Lower note],
-    ),
-  ),
-  conclusion-takeaway: [Conclusion],
-  conclusion-detail: [Detail],
-)
-"
-
-write_case "$tmp_dir/invalid-title-style-key.typ" "$common_prefix
-#poster-portrait-takeaway(
-  title-style: (padding: 1cm),
-  $valid_args
-)
-"
-
-write_case "$tmp_dir/invalid-section-note-style-key.typ" "$common_prefix
-#poster-portrait-takeaway(
-  headline-takeaway: [Headline],
-  headline-detail: [Detail],
-  sections: (
-    (
-      figure: [Upper figure],
-      note: [Upper note],
-      note-style: (padding: 1cm),
-    ),
-    (
-      figure: [Lower figure],
-      note: [Lower note],
-    ),
-  ),
-  conclusion-takeaway: [Conclusion],
-  conclusion-detail: [Detail],
-)
-"
-
-# Exercise the required note contract through the public layout.
+write_layout_case invalid-theme-palette 'theme: "wine", palette: (structure: red)'
+write_layout_case invalid-one-section 'sections: (upper-row,)'
+write_layout_case invalid-figure-heights-length 'figure-heights: (1fr, 1fr, 1fr)'
+write_layout_case invalid-missing-figure 'sections: ((note: [Note],), lower-row)'
+write_layout_case invalid-figure-side 'sections: (upper-row + (figure-side: top), lower-row)'
+write_layout_case invalid-title-style-key 'title-style: (padding: 1cm)'
+write_layout_case invalid-note-style-key 'note-style: (padding: 1cm)'
+write_layout_case invalid-section-note-style-key \
+  'sections: (upper-row + (note-style: (padding: 1cm)), lower-row)'
 for value in missing auto none empty; do
   case "$value" in
     missing) note_arg='' ;;
-    auto) note_arg='note: auto,' ;;
-    none) note_arg='note: none,' ;;
+    auto|none) note_arg="note: $value," ;;
     empty) note_arg='note: [],' ;;
   esac
-  write_case "$tmp_dir/invalid-note-$value.typ" "$common_prefix
-#poster-portrait-takeaway(
-  headline-takeaway: [Headline], headline-detail: [Detail],
-  sections: ((figure: [Figure], $note_arg), (figure: [Figure], note: [Note])),
-  conclusion-takeaway: [Conclusion], conclusion-detail: [Detail],
-)
-"
+  write_layout_case "invalid-note-$value" "sections: ((figure: [Figure], $note_arg), lower-row)"
 done
-write_case "$tmp_dir/invalid-note-style-key.typ" "$common_prefix
-#poster-portrait-takeaway(note-style: (padding: 1cm), $valid_args)
-"
+
 # Minimal rendered content also distinguishes the figure heading from note text.
 write_case "$tmp_dir/note-content.typ" "
 #import \"$repo_root/lib/presets/poster.typ\": *
@@ -308,13 +154,13 @@ cat > "$tmp_dir/citation-formats.bib" <<'BIB'
 % Leading comments must not become entries: @article{ignored, year={2000}}
 @article{lines,
   author = {Jane Smith and John Doe},
-  % Field comments do not end the entry: }
+  % Field comments end at the newline even with a brace and trailing backslash } \
   title = {A {Nested {Title}}, with punctuation},
   journal = {Journal of Fluid Mechanics},
   volume = {42},
   year = {2024}
 }
-@article{compact, author={Jane Smith and John Doe}, title={A {Nested {Title}}, with punctuation}, journal={Journal of Fluid Mechanics}, volume={42}, year={2024}}
+@article{compact, author={Jane Smith and John Doe}, title="A {Nested {Title}}, with punctuation", journal={Journal of Fluid Mechanics}, volume={42}, year={2024}}
 @article{multiline,
   author = {Jane Smith
     and John Doe},
@@ -328,8 +174,9 @@ BIB
 
 write_case "$tmp_dir/valid-bibliography-comments.typ" "
 #import \"$repo_root/lib/presets/poster.typ\": *
+#import \"$repo_root/lib/components/poster-citations.typ\": poster-citation-entry
 #let existing = \"$repo_root/examples/biblio.bib\"
-#let formats = \"$tmp_dir/citation-formats.bib\"
+#let formats = path(\"citation-formats.bib\")
 #assert(poster-citation-entry(\"Tanogami2024_information\", existing) != none)
 #assert.eq(poster-citation-entry(\"ignored\", formats), none)
 #let expected = (
@@ -340,17 +187,19 @@ write_case "$tmp_dir/valid-bibliography-comments.typ" "
 #for key in (\"lines\", \"compact\", \"multiline\") {
   assert.eq(poster-citation-entry(key, formats), expected)
 }
-#let config = (bibliography: formats,)
-#show ref: poster-citation-ref.with(config: config)
+#show: poster-portrait-takeaway-theme.with(config: (
+  bibliography: formats, text-font: (\"Cabin\", \"Noto Sans CJK JP\"),
+))
+#set text(size: 12pt, font: \"Libertinus Serif\", lang: \"en\")
 #set heading(numbering: \"1\")
 = Citation formats <ordinary-label>
 @ordinary-label
 
-@lines / #poster-cite(\"lines\", config: config)
+@lines / #poster-cite(\"lines\")
 
-@compact / #poster-cite(\"compact\", config: config)
+@compact / #poster-cite(\"compact\")
 
-@multiline / #poster-cite(\"multiline\", config: config)
+@multiline / #poster-cite(\"multiline\")
 
 @no-volume
 
@@ -358,8 +207,13 @@ write_case "$tmp_dir/valid-bibliography-comments.typ" "
 
 #poster-cite(\"Araki2023_temporal\", config: (bibliography: existing,))
 
-// Native bibliography validates the same input independently of short citations.
-#bibliography(formats, full: true)
+// The theme registers the source once for Typst's native bibliography checks.
+#context assert.eq(query(bibliography).len(), 1)
+"
+
+write_case "$tmp_dir/missing-citation.typ" "
+#import \"$repo_root/lib/presets/poster.typ\": poster-cite
+#poster-cite(\"absent\", config: (bibliography: path(\"citation-formats.bib\"),))
 "
 
 compile_repo_doc "examples/poster-portrait-takeaway.typ" "$tmp_dir/example.pdf"
@@ -377,6 +231,7 @@ fi
 compile_tmp_case "$tmp_dir/valid-theme.typ" "$tmp_dir/valid-theme.pdf"
 compile_tmp_case "$tmp_dir/valid-palette.typ" "$tmp_dir/valid-palette.pdf"
 
+expect_fail "missing-citation" "$tmp_dir/missing-citation.typ" 'poster-cite: entry not found.*absent.*citation-formats.bib'
 expect_fail "invalid-theme-palette" "$tmp_dir/invalid-theme-palette.typ" "specify either theme or palette"
 expect_fail "invalid-one-section" "$tmp_dir/invalid-one-section.typ" "sections must contain at least two items"
 expect_fail "invalid-figure-heights-length" "$tmp_dir/invalid-figure-heights-length.typ" "figure-heights length must match sections length"

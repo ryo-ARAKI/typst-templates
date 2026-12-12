@@ -1,9 +1,8 @@
 #import "@preview/cjk-spacer:0.2.1": cjk-spacer
 #import "../core/config.typ": slide-config
 #import "../core/tokens.typ": slide-palette
-#import "../core/locale.typ": apply-japanese-text
 #import "../components/aligned-list.typ": aligned-items, aligned-enum
-#import "../components/math.typ": apply-math-font, apply-inline-japanese-math-spacing, apply-block-equation-spacing, apply-referenced-only-equation-numbering
+#import "../components/math.typ": apply-referenced-only-equation-numbering
 #import "../adapters/touying.typ": *
 
 #let slide-date-formats = (
@@ -21,46 +20,25 @@
   }
 }
 
-#let slide-title-author-has-content(author) = {
-  let name = author.at("name", default: [])
-  let affiliation = author.at("affiliation", default: [])
-  let email = author.at("email", default: [])
-  name != [] and name != "" or affiliation != [] and affiliation != "" or email != [] and email != ""
-}
-
-#let slide-title-author-email(email) = {
-  if type(email) == str {
-    raw(email)
-  } else {
-    email
-  }
-}
+#let _has-text(value) = value != [] and value != ""
+#let _slide-email(email) = if type(email) == str and email != "" { raw(email) } else { email }
 
 #let _slide-author-column(authors, key, empty: []) = {
-  let values = authors.map(author => author.at(key)).filter(value => value != [])
-  if values.len() == 0 { empty } else { values.join(linebreak()) }
+  authors.map(author => author.at(key)).filter(_has-text).join(linebreak(), default: empty)
 }
 
 #let _slide-title-author-line(author) = {
-  let email = author.email
-  if email != [] and email != "" {
-    email = slide-title-author-email(email)
-  }
-  (author.name, email, author.affiliation)
-    .filter(value => value != [] and value != "")
+  (author.name, _slide-email(author.email), author.affiliation)
+    .filter(_has-text)
     .join(h(0.6em))
 }
 
-#let slide-title-author-table(authors, fill) = {
-  let rows = authors.filter(slide-title-author-has-content)
+#let _slide-title-author-table(authors, fill) = {
   let cells = ()
-  for author in rows {
-    let name = author.at("name", default: [])
-    let affiliation = author.at("affiliation", default: [])
-    let email = author.at("email", default: [])
-    cells.push(std.align(left, text(fill: fill, name)))
-    cells.push(std.align(left, text(fill: fill, affiliation)))
-    cells.push(std.align(left, text(fill: fill, slide-title-author-email(email))))
+  for author in authors {
+    for cell in (author.name, author.affiliation, _slide-email(author.email)) {
+      cells.push(std.align(left, text(fill: fill, cell)))
+    }
   }
   grid(
     columns: (auto, auto, auto),
@@ -201,10 +179,8 @@
   }
   // Keep equation identities on each subslide for referenced-only numbering.
   // Its reference renderer resolves these repeated labels to the final copy.
-  if self.at("equation-numbering", default: none) == "referenced-only" {
-    self.label-only-on-last-subslide = self.label-only-on-last-subslide.filter(it => it != math.equation)
-  }
   let slide-bodies = if self.at("equation-numbering", default: none) == "referenced-only" {
+    self.label-only-on-last-subslide = self.label-only-on-last-subslide.filter(it => it != math.equation)
     bodies.pos().map(body => {
       show: apply-referenced-only-equation-numbering(
         numbering: self.at("equation-numbering-pattern", default: "(1)"),
@@ -226,6 +202,7 @@
 
 #let slide-theme(body, config: none) = {
   let resolved = slide-config(overrides: config)
+  let authors = resolved.authors.filter(a => (a.name, a.affiliation, a.email).any(_has-text))
   let datetime-format = resolve-slide-datetime-format(resolved)
   let footer-a = resolved.at("footer-a")
   show: cjk-spacer
@@ -238,11 +215,7 @@
     radius: 4pt,
     width: 100%,
   )
-  apply-math-font(font: resolved.at("math-font"))
   set math.accent(dotless: false)
-  apply-japanese-text(cjk-font: resolved.at("cjk-font"))
-  apply-inline-japanese-math-spacing()
-  apply-block-equation-spacing()
   show: university-theme.with(
     header-right: "",
     footer-columns: resolved.at("footer-columns"),
@@ -265,17 +238,14 @@
     config-info(
       title: resolved.title,
       subtitle: resolved.subtitle,
-      author: _slide-author-column(resolved.authors, "name", empty: ""),
-      authors: resolved.authors
-        .filter(slide-title-author-has-content)
-        .map(_slide-title-author-line)
-        .filter(value => value != []),
-      title-author-entries: resolved.authors,
+      author: _slide-author-column(authors, "name", empty: ""),
+      authors: authors.map(_slide-title-author-line),
+      title-author-entries: authors,
       date: resolved.date,
       institution: if resolved.at("institution") != [] {
         resolved.at("institution")
       } else {
-        _slide-author-column(resolved.authors, "affiliation")
+        _slide-author-column(authors, "affiliation")
       },
       logo: resolved.logo,
       logo-position: resolved.at("logo-position"),
@@ -286,9 +256,8 @@
       equation-numbering: resolved.at("equation-numbering"),
       equation-numbering-pattern: resolved.at("equation-numbering-pattern"),
       receive-body-for-new-section-slide-fn: false,
+      handout: resolved.handout,
     ),
-    // config-common(new-section-slide-fn: none),
-    config-common(handout: resolved.at("handout")),
   )
   body
 }
@@ -306,12 +275,7 @@
   let named-args = args.named()
   let info = self.info + named-args
   let has-direct-title-authors = "authors" in named-args
-  let title-author-entries = info.at("title-author-entries", default: ())
-  let structured-title-authors = if type(title-author-entries) == array {
-    title-author-entries.filter(slide-title-author-has-content)
-  } else {
-    ()
-  }
+  let structured-title-authors = info.at("title-author-entries", default: ())
   let has-metadata-author-table = not has-direct-title-authors and structured-title-authors.len() > 1
   let title-authors = {
     let authors = if "authors" in info {
@@ -353,7 +317,7 @@
         )
         set text(size: .8em)
         if has-metadata-author-table {
-          slide-title-author-table(structured-title-authors, self.colors.neutral-darkest)
+          _slide-title-author-table(structured-title-authors, self.colors.neutral-darkest)
         } else if "authors" in info {
           stack(
             dir: ttb,

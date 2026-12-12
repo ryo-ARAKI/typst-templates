@@ -6,13 +6,15 @@
 
 ## 現在の構成
 
-- `lib/core`: フォント、色、locale、日本語設定、共通 config
-- `lib/components`: box 部品や数式注釈
+- `lib/core`: プリセットの既定値、著者情報の正規化、配色、雑誌略称
+- `lib/components`: ボックス、数式注釈、図の軸ラベル、ポスターの短縮引用
 - `lib/adapters`: `js` `touying` `peace-of-posters` への依存点
-- `lib/presets`: `document / slide / poster` ごとの既定値
+- `lib/presets`: `document / slide / poster` の組版と原稿から使う関数
 - `starters`: 新しい文書を始める最小テンプレート
 - `examples`: preset の機能を示すコンパイル可能な例
-- `standalone`: 他のライブラリやスクリプトから独立した単一ファイルのスタイル
+- `standalone`: 単独で持ち出せる原稿スタイルと執筆例
+
+設定・著者情報・文献が組版に渡る経路は[設計](docs/architecture.md)，外部パッケージの用途と版は[依存関係](docs/dependencies.md)にまとめています．
 
 ## Standalone RevTeX preprint
 
@@ -27,12 +29,16 @@ A4・1段組の研究原稿用スタイルです．
 | --- | --- |
 | document の欧文セリフ／日本語セリフ | Libertinus Serif / IPAexMincho |
 | document の欧文サンセリフ／日本語サンセリフ | Liberation Sans / IPAexGothic |
-| slide・poster の本文／日本語 | Cabin / Noto Sans CJK JP |
-| slide・poster の数式 | Latin Modern Math |
+| slide・poster の本文 | Cabin |
+| 縦型ポスターの starter と日本語の slide・poster の example | Noto Sans CJK JP |
+| poster の短縮引用の斜体 | Noto Sans |
 | slide のコード | Noto Sans Mono |
-| inline 数式まわりの日本語 spacing | Adobe Blank |
 
-設定は [`lib/core/tokens.typ`](lib/core/tokens.typ) にあり，inline 数式の spacing では [`lib/core/locale.typ`](lib/core/locale.typ) が Adobe Blank を使います．`poster-portrait-takeaway` starter は本文フォントと日本語フォントを Noto Sans CJK JP に明示的に上書きしています．利用中の環境で Typst から見えるフォントは次のコマンドで確認できます．一覧に上記の名前がなければ，その環境でのコンパイル結果は保証されません．
+既定値は [`lib/core/tokens.typ`](lib/core/tokens.typ) にあります．
+slide・poster で欧文と日本語を使い分ける場合は，テーマの設定辞書に `text-font: ("Cabin", "Noto Sans CJK JP")` を指定します．
+数式には Typst の既定フォントを使います．変更する場合はテーマ指定の後に `#show math.equation: set text(font: "Latin Modern Math")` などの規則を置きます．
+[`lib/core/locale.typ`](lib/core/locale.typ) の `jp-spacing` を原稿から直接使う場合は Adobe Blank も必要です．
+利用できるフォントは次のコマンドで確認できます．
 
 ```bash
 typst fonts
@@ -40,7 +46,7 @@ typst fonts
 
 ## ローカル検証
 
-リポジトリ直下で次を実行する．Typst 0.15.0 以降，上記フォント，Bash，`rg`，`awk`，Python 3.9 以降，Poppler の `pdftotext`・`pdftoppm`，`qpdf`（JSON 出力対応）が必要で，フォントや依存パッケージのインストールは行わない．
+リポジトリ直下で次を実行する．Typst 0.15.0 以降，上表のフォント，Bash，`rg`，`awk`，Python 3.9 以降，Poppler の `pdftotext`・`pdftoppm`，`qpdf`（JSON 出力対応）が必要で，フォントや依存パッケージのインストールは行わない．
 通常の package import は Typst により解決されるため，初回は package cache またはダウンロード可能な環境も必要になる．
 
 ```sh
@@ -65,9 +71,9 @@ runner がスクリプト開始前に失敗した場合は，テンプレート�
 | 対象 | 自動確認の所在 | PDF で確認すること |
 | --- | --- | --- |
 | README の数式注釈（#32） | 掲載コードを抽出してコンパイル | 注釈，矢印，数式が重ならず，対応する項を指す |
-| poster 引用（#33） | 既存 poster API チェックで複数行・1行・入れ子・コメント付き BibTeX の値と通常ラベルの参照を確認 | 短い引用の著者・雑誌略称・巻・年が読み取れる |
+| poster 引用（#33） | テーマによる文献登録，複数行・1行・入れ子・コメント付き BibTeX，明示引用と `@キー` の一致，通常ラベルの参照，未知キーの診断を確認 | 短い引用の著者・雑誌略称・巻・年が読み取れる |
 | portrait の図寸法（#34） | starter・example のコンパイル | example **全3ページ**と starter で図全体が見え，headline band・見出し・隣接パネルに重ならず，図中の文字が読める |
-| 構造化 authors（#35） | 既存の title，省略・空・1人・複数人・content／文字列・メール省略の grouped assertion，空／content 著者の title 接続，辞書の配列でない `authors` の診断 | slide の著者列が揃い，空のメールセルと著者なしの title，document の content 著者が正しく表示される |
+| 構造化 authors（#35） | 省略・空・1人・複数人・content／文字列・メール省略，PDF 著者欄の空白，辞書の配列でない `authors` の診断 | slide の著者列が揃い，空のメールセルと著者なしの title，document の content 著者が正しく表示される |
 | slide の式と参照（#36） | 1つの集約入力で未ラベル・未参照ラベル・前方／後方／繰り返し参照・pause／repeat を確認．番号付きの式の内容・表示順・連番・numbering pattern を Typst の公開 query／counter／numbering API で assert | 参照された表示式だけに番号が付き，表示順の番号と式参照が一致する．未参照ラベル・未ラベル式は番号なし，通常の番号設定・通常ラベル・引用の表示とリンク先が正しい |
 | document の文献設定（#50） | 二文献の著者年／番号方式・full・直接引数と set rule の優先順位，独自 CSL，持ち出し後の入力依存，本文引用の文字位置とリンク先のページ・座標を A の文献位置と照合 | `native-harvard-cite-them-right-True-*.png`，`native-ieee-True-*.png`，`custom-path-*.png` の各2ページで本文と一覧の対応・折返し・欠落・重なりを確認 |
 | slide の左フッター（#68） | `slide-footer-*.pdf` の本文スライドから，左欄の既定・非表示・差し替えと，中央・右欄の文字列を確認 | 非表示時は中央の帯が左端から始まり，summary・日付・スライド番号が見切れない |
@@ -109,7 +115,7 @@ README だけの説明変更や検証手順への接続だけを理由に，同�
 )
 ```
 
-用途ごとに使わない key は空のままでよい。
+用途ごとに使わないキーは省略できる．
 
 `authors` の正式形式は著者辞書の配列で，各辞書は `name`，`affiliation`，`email` を持つ．
 各フィールドには content または文字列を指定でき，省略したフィールドは空になる．
@@ -127,13 +133,11 @@ README だけの説明変更や検証手順への接続だけを理由に，同�
 - `slide`: 主に `title`, `subtitle`, `authors`, `date`, `summary`, `logo`
 - `poster`: 主に `title`, `authors`, `venue`, `logo`
 
-`poster` では `bibliography` を設定した上で `@BibKey` を使うと，
-本文中に `Author, Journal Abbrev., Volume (Year)` 形式の短い引用を直接出せる．
-`poster` は参考文献節を自動生成しない．
-そのために，poster の setup では `#show ref: poster-citation-ref.with(config: metadata)` と
-`#setup-poster(config: metadata)` を入れる．
-`examples/poster-column.typ` と `starters/poster-column.typ` にはこの setup が最初から入っているので，
-そのまま `@BibKey` を書けば使い始められる．
+`poster-column-theme` と `poster-portrait-takeaway-theme` は，設定辞書の `bibliography` に BibTeX を指定すると短縮引用を有効にする．
+原稿と同じ場所に文献を置く場合は `bibliography: path("biblio.bib")`，コンパイルルートから指定する場合は `bibliography: "/refs/biblio.bib"` を使う．
+`@BibKey` と `#poster-cite("BibKey")` は雑誌論文を `Author, Journal Abbrev., Volume (Year)` 形式で本文に表示し，文献一覧は表示しない．
+文献にない `@ラベル` は Typst の通常の参照として解決する．`poster-cite` に存在しないキーを渡すと，キーと文献ファイルを含むエラーになる．
+短縮引用は波括弧・引用符で囲んだ値と数値に対応する．BibTeX のマクロ展開や `crossref` の継承は行わない．
 雑誌名の短縮形は [`lib/core/journal-abbrev.typ`](lib/core/journal-abbrev.typ) に共通定義してある．
 
 `slide` は `#show: slide-theme.with(config: metadata + (date-locale: "ja",))` のように
@@ -220,8 +224,6 @@ PDF/UA では document title，semantic heading，math/image の `alt:` text が
 
 ```typ
 #show: poster-portrait-takeaway-theme.with(config: metadata)
-#setup-poster(config: metadata)
-#show ref: poster-citation-ref.with(config: metadata)
 
 #let palette = poster-portrait-takeaway-palette(theme: "solarized-magenta")
 

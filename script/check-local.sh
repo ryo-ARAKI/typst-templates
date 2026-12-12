@@ -4,7 +4,7 @@ set -euo pipefail
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 failures=0
 
-for tool in typst rg awk mktemp pdftotext; do
+for tool in typst rg awk mktemp pdftotext qpdf; do
   if ! command -v "$tool" > /dev/null; then
     printf 'FAIL [environment] required command: %s\n' "$tool" >&2
     exit 1
@@ -32,7 +32,7 @@ if [[ ! "$version" =~ ^([0-9]+)\.([0-9]+)\. ]] ||
   exit 1
 fi
 for font in 'Libertinus Serif' IPAexMincho 'Liberation Sans' IPAexGothic \
-  Cabin 'Noto Sans CJK JP' 'Latin Modern Math' 'Noto Sans Mono' 'Adobe Blank'; do
+  Cabin 'Noto Sans' 'Noto Sans CJK JP' 'Noto Sans Mono'; do
   if ! rg -Fx "$font" "$tmp_dir/fonts.txt" > /dev/null; then
     printf 'FAIL [environment] missing font: %s\n' "$font" >&2
     failures=$((failures + 1))
@@ -222,11 +222,19 @@ cat > "$tmp_dir/authors-document.typ" <<EOF
 #document-title(config: empty)
 Body.
 #pagebreak()
-#let many = (title: [Multiple authors document], authors: ((name: [*Alice*], affiliation: "Institute", email: "alice@example.com"), (name: "Bob", affiliation: [Lab])), date: [], abstract: [])
+#let many = (title: [Multiple authors document], authors: ((name: [Alice *Smith*], affiliation: "Institute", email: "alice@example.com"), (name: "Bob", affiliation: [Lab])), date: [], abstract: [])
 #document-title(config: many)
 Body.
 EOF
 compile_case 'empty / content authors document titles' "$tmp_dir/authors-document.typ" "$tmp_dir/authors-document.pdf" /
+if [[ -f "$tmp_dir/authors-document.pdf" ]]; then
+  if qpdf --json "$tmp_dir/authors-document.pdf" > "$tmp_dir/authors-document.json" &&
+     rg -q '"/Author":.*Alice Smith, Bob' "$tmp_dir/authors-document.json"; then
+    printf 'PASS [semantic] PDF author names preserve spaces across formatting\n'
+  else
+    report_failure 'PDF author names' "$tmp_dir/authors-document.json" semantic
+  fi
+fi
 
 cat > "$tmp_dir/authors-slide.typ" <<EOF
 #import "$repo_root/lib/presets/slide.typ": *
@@ -260,7 +268,7 @@ check_authors_diagnostic positional-authors '(authors: ([Alice], [Institute], [a
 cat > "$tmp_dir/equation-numbering.typ" <<EOF
 #import "$repo_root/lib/presets/slide.typ": *
 #show: slide-theme.with(config: (
-  text-font: "Noto Sans CJK JP", cjk-font: "Noto Sans CJK JP",
+  text-font: "Noto Sans CJK JP",
   title: [Reference numbering], date: datetime(year: 2026, month: 10, day: 2),
   equation-numbering: "referenced-only",
   equation-numbering-pattern: sys.inputs.at("pattern", default: "(1)"),

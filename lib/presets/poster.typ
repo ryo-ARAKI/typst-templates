@@ -1,9 +1,7 @@
 #import "@preview/cjk-spacer:0.2.1": cjk-spacer
 #import "../core/config.typ": poster-config
-#import "../core/journal-abbrev.typ": abbreviate-journal
-#import "../core/locale.typ": apply-japanese-text
 #import "../components/aligned-list.typ": aligned-enum, aligned-items
-#import "../components/math.typ": apply-inline-japanese-math-spacing, apply-math-font
+#import "../components/poster-citations.typ": poster-short-citation
 #import "../adapters/peace-of-posters.typ": *
 #import "../core/tokens.typ": colors
 
@@ -60,8 +58,6 @@
     conclusion-fill: rgb("#30295f"),
   ),
 )
-
-#let poster-cite-error(message) = panic("poster-cite: " + message)
 
 #let poster-portrait-takeaway-theme-error(message) = panic("poster-portrait-takeaway: " + message)
 
@@ -123,183 +119,6 @@
   defaults + style
 }
 
-#let poster-capture-first(text, pattern) = {
-  let matched = text.match(pattern)
-  if matched == none { none } else { matched.captures.at(0) }
-}
-
-#let poster-strip-field-value(text) = {
-  let trimmed = text.trim()
-  let without-comma = if trimmed.ends-with(",") {
-    trimmed.slice(0, trimmed.len() - 1).trim()
-  } else {
-    trimmed
-  }
-  if without-comma.starts-with("{") and without-comma.ends-with("}") {
-    without-comma.slice(1, without-comma.len() - 1).trim()
-  } else if without-comma.starts-with("\"") and without-comma.ends-with("\"") {
-    without-comma.slice(1, without-comma.len() - 1).trim()
-  } else {
-    without-comma
-  }
-}
-
-#let poster-entry-key(block) = {
-  let key = poster-capture-first(block, regex("(?m)^\\s*@[A-Za-z]+\\s*\\{\\s*([^,]+),"))
-  if key == none { none } else { key.trim() }
-}
-
-// Locate entry boundaries without treating nested field braces as entry endings.
-// This reads literal BibTeX fields for short citations, not macros or crossrefs.
-#let _find-poster-bibtex-entry(text, key) = {
-  let start = none
-  let offset = 0
-  let depth = 0
-  let quoted = false
-  let escaped = false
-  let comment = false
-  for char in text.clusters() {
-    if start == none {
-      if char.contains("\n") or char == "\r" { comment = false }
-      if char == "%" { comment = true }
-      if not comment and char == "@" and text.slice(offset).match(regex("^@[A-Za-z]+\\s*\\{")) != none {
-        start = offset
-      }
-    } else if comment {
-      if char.contains("\n") or char == "\r" { comment = false }
-    } else if escaped {
-      escaped = false
-    } else if char == "%" and depth == 1 and not quoted {
-      comment = true
-    } else if char == "\\" {
-      escaped = true
-    } else if char == "\"" and depth == 1 {
-      quoted = not quoted
-    } else if char == "{" {
-      depth += 1
-    } else if char == "}" {
-      if depth > 1 or not quoted { depth -= 1 }
-      if depth == 0 {
-        let entry = text.slice(start, offset + char.len())
-        if poster-entry-key(entry) == key { return entry }
-        start = none
-      }
-    }
-    offset += char.len()
-  }
-  none
-}
-
-// Only commas outside braced or quoted values separate fields.
-#let poster-entry-fields(block) = {
-  let header = block.match(regex("^@[A-Za-z]+\\s*\\{[^,]+,"))
-  if header == none { return (:) }
-  let body = block.slice(header.end, block.len() - 1)
-  let fields = (:)
-  let buffer = ""
-  let depth = 0
-  let quoted = false
-  let escaped = false
-  let comment = false
-  for char in (body + ",").clusters() {
-    if comment {
-      if char.contains("\n") or char == "\r" { comment = false }
-      continue
-    }
-    if escaped {
-      escaped = false
-    } else if char == "%" and depth == 0 and not quoted {
-      comment = true
-      buffer += " "
-      continue
-    } else if char == "\\" {
-      escaped = true
-    } else if char == "\"" and depth == 0 {
-      quoted = not quoted
-    } else if char == "{" {
-      depth += 1
-    } else if char == "}" and depth > 0 {
-      depth -= 1
-    } else if char == "," and depth == 0 and not quoted {
-      let field = buffer.match(regex("(?s)^\\s*([A-Za-z]+)\\s*=\\s*(.*?)\\s*$"))
-      if field != none {
-        let value = poster-strip-field-value(field.captures.at(1))
-        fields.insert(lower(field.captures.at(0)), value.replace(regex("\\s+"), " "))
-      }
-      buffer = ""
-      continue
-    }
-    buffer += char
-  }
-  fields
-}
-
-#let poster-entry-kind(block) = {
-  let kind = poster-capture-first(block, regex("(?im)^\\s*@([A-Za-z]+)\\s*\\{"))
-  if kind == none { none } else { kind.trim() }
-}
-
-#let poster-normalize-title(title) = {
-  title.replace("{", "").replace("}", "").trim()
-}
-
-#let poster-display-journal(name) = {
-  let trimmed = name.trim()
-  let arxiv-preprint-id = poster-capture-first(
-    trimmed,
-    regex("(?i)^arxiv\\s+preprint\\s+arxiv:([^\\s]+)\\s*$"),
-  )
-  if arxiv-preprint-id != none {
-    "arXiv:" + arxiv-preprint-id
-  } else {
-    let arxiv-id = poster-capture-first(trimmed, regex("(?i)^arxiv:([^\\s]+)\\s*$"))
-    if arxiv-id != none {
-      "arXiv:" + arxiv-id
-    } else {
-      abbreviate-journal(trimmed)
-    }
-  }
-}
-
-#let poster-italicized-citation-text(body, text-font) = {
-  text(font: ("Noto Sans", text-font), style: "italic")[#body]
-}
-
-#let poster-author-surname(author) = {
-  let normalized = author.trim()
-  if normalized.contains(",") {
-    normalized.split(",").at(0).trim()
-  } else {
-    let parts = normalized.split(" ").filter(part => part != "")
-    parts.at(parts.len() - 1)
-  }
-}
-
-#let poster-author-label(authors) = {
-  let surnames = authors.map(poster-author-surname)
-  if surnames.len() == 1 {
-    surnames.at(0)
-  } else if surnames.len() == 2 {
-    surnames.join(" and ")
-  } else {
-    surnames.at(0) + " et al."
-  }
-}
-
-#let poster-citation-entry(key, path) = {
-  let target = _find-poster-bibtex-entry(read(path), key)
-  if target == none { return none }
-  let fields = poster-entry-fields(target)
-  (
-    kind: poster-entry-kind(target),
-    author: fields.at("author", default: none),
-    title: fields.at("title", default: none),
-    journal: fields.at("journal", default: none),
-    volume: fields.at("volume", default: none),
-    year: fields.at("year", default: none),
-  )
-}
-
 #let poster-logo-strip(..logos, gap: 0.4em, widths: none) = {
   let items = logos.pos()
   let columns = if widths != none and type(widths) == array and widths.len() == items.len() {
@@ -328,6 +147,23 @@
   }
 }
 
+#let _poster-body(resolved, body) = {
+  set math.accent(dotless: false)
+  poster-runtime-config.update(resolved)
+  if resolved.bibliography == none {
+    body
+  } else {
+    // Let Typst validate the file and resolve native cites without printing a list.
+    hide(bibliography(resolved.bibliography, title: none))
+    show ref: it => poster-short-citation(str(it.target), resolved, reference: it)
+    body
+  }
+}
+
+#let poster-cite(key, config: none) = context {
+  poster-short-citation(key, _current-poster-config(config))
+}
+
 #let poster-column-theme(body, config: none) = {
   let resolved = poster-config(overrides: config)
   show: cjk-spacer
@@ -352,12 +188,7 @@
     spacing: resolved.at("box-spacing"),
     subtitle-size: 14pt,
   )
-  apply-math-font(font: resolved.at("math-font"))
-  set math.accent(dotless: false)
-  apply-japanese-text(cjk-font: resolved.at("cjk-font"))
-  apply-inline-japanese-math-spacing()
-  poster-runtime-config.update(resolved)
-  body
+  _poster-body(resolved, body)
 }
 
 #let poster-portrait-takeaway-theme(body, config: none) = {
@@ -366,34 +197,18 @@
   set page("a0", margin: 1.2cm)
   set text(size: 40pt, font: resolved.at("text-font"), fill: poster-portrait-ink)
   set block(spacing: poster-portrait-spacing)
-  apply-math-font(font: resolved.at("math-font"))
-  set math.accent(dotless: false)
-  apply-japanese-text(cjk-font: resolved.at("cjk-font"))
-  apply-inline-japanese-math-spacing()
-  poster-runtime-config.update(resolved)
-  body
-}
-
-#let setup-poster(config: none) = {
-  let resolved = poster-config(overrides: config)
-  let bibliography-path = resolved.bibliography
-  if bibliography-path != none {
-    hide(bibliography(bibliography-path, title: none))
-  }
+  _poster-body(resolved, body)
 }
 
 #let render-poster-authors-inline(authors, author-size: 44pt, email-size: 34pt) = {
   let rendered = authors.map(author => {
-    let parts = (
-      author.at("name", default: []),
-      author.at("affiliation", default: []),
-    ).filter(value => value != [])
+    let parts = (author.name, author.affiliation).filter(value => value != [])
     let base = if parts.len() == 0 {
       []
     } else {
       text(size: author-size)[#parts.join($at$)]
     }
-    let email = author.at("email", default: [])
+    let email = author.email
     if email == [] {
       base
     } else if base == [] {
@@ -402,38 +217,26 @@
       [#base #text(size: email-size)[#email]]
     }
   }).filter(value => value != [])
-  if rendered.len() == 0 { [] } else { rendered.join(" / ") }
+  rendered.join(" / ", default: [])
 }
 
-#let resolve-poster-column-title-box-args(resolved, logo-relative-width: auto) = {
-  let resolved-logo-relative-width = if logo-relative-width == auto {
-    resolved.at("logo-relative-width")
-  } else {
-    logo-relative-width
-  }
-  if resolved-logo-relative-width == none {
-    (:)
-  } else {
-    (
-      spacing: poster-column-title-spacing,
-      text-relative-width: 100% - poster-column-title-spacing - resolved-logo-relative-width,
-    )
-  }
+#let _poster-logo-width(resolved, override, fallback: none) = {
+  let width = if override == auto { resolved.logo-relative-width } else { override }
+  if width == none { fallback } else { width }
 }
 
 #let poster-column-title(config: none, logo: auto, logo-relative-width: auto) = {
   context {
     let resolved = _current-poster-config(config)
-    let logo-content = if logo == auto {
-      resolved.logo
-    } else {
-      logo
-    }
+    let width = _poster-logo-width(resolved, logo-relative-width)
     pop.title-box(
       resolved.title,
       authors: render-poster-authors-inline(resolved.authors),
-      logo: logo-content,
-      ..resolve-poster-column-title-box-args(resolved, logo-relative-width: logo-relative-width),
+      logo: if logo == auto { resolved.logo } else { logo },
+      ..if width == none { (:) } else { (
+        spacing: poster-column-title-spacing,
+        text-relative-width: 100% - poster-column-title-spacing - width,
+      ) },
     )
   }
 }
@@ -447,19 +250,6 @@
   }
 }
 
-#let poster-portrait-resolve-logo-width(resolved, logo-relative-width) = {
-  let resolved-logo-relative-width = if logo-relative-width == auto {
-    resolved.at("logo-relative-width")
-  } else {
-    logo-relative-width
-  }
-  if resolved-logo-relative-width == none {
-    poster-portrait-default-logo-width
-  } else {
-    resolved-logo-relative-width
-  }
-}
-
 #let poster-portrait-compact-title(resolved, palette, logo: auto, logo-relative-width: auto, style: poster-portrait-title-style-defaults) = {
   let logo-content = if logo == auto {
     resolved.logo
@@ -467,7 +257,7 @@
     logo
   }
   let has-logo = logo-content != [] and logo-content != none
-  let logo-width = poster-portrait-resolve-logo-width(resolved, logo-relative-width)
+  let logo-width = _poster-logo-width(resolved, logo-relative-width, fallback: poster-portrait-default-logo-width)
   let logo-gutter = style.at("logo-gutter")
   let text-width = 100% - logo-gutter - logo-width
   grid(
@@ -532,45 +322,6 @@
   ]
 }
 
-#let poster-portrait-box-heading(title, palette, size: 44pt, fill-key: "structure") = {
-  text(size: size, fill: palette.at(fill-key), weight: "bold")[#title]
-}
-
-#let poster-portrait-box-content(title, heading, body, row-gutter: 0cm) = {
-  if title != none {
-    grid(
-      columns: (1fr,),
-      rows: (auto, 1fr),
-      row-gutter: row-gutter,
-      heading(title),
-      body,
-    )
-  } else {
-    body
-  }
-}
-
-#let poster-portrait-panel(body, palette, title: none, fill: auto) = {
-  let resolved-fill = if fill == auto { palette.at("panel-fill") } else { fill }
-  block(
-    width: 100%,
-    height: 100%,
-    fill: resolved-fill,
-    stroke: 2pt + palette.at("structure"),
-    inset: (x: 0.55cm, y: 0.45cm),
-    radius: 4pt,
-  )[
-    #poster-portrait-box-content(
-      title,
-      title => poster-portrait-box-heading(title, palette, size: 42pt, fill-key: "heading"),
-      box(width: 100%, height: 100%)[
-        #text(size: 40pt, fill: palette.at("ink"))[#body]
-      ],
-      row-gutter: 1cm,
-    )
-  ]
-}
-
 #let poster-portrait-note-panel(
   body,
   palette,
@@ -597,6 +348,7 @@
 }
 
 #let poster-portrait-figure-box(body, palette, title: none) = {
+  let figure = box(width: 100%, height: 100%)[#align(center + horizon)[#body]]
   block(
     width: 100%,
     height: 100%,
@@ -605,13 +357,16 @@
     inset: (x: 0.45cm, y: 0.45cm),
     radius: 4pt,
   )[
-    #poster-portrait-box-content(
-      title,
-      title => poster-portrait-box-heading(title, palette, size: 44pt, fill-key: "structure"),
-      box(width: 100%, height: 100%)[
-        #align(center + horizon)[#body]
-      ],
-    )
+    #if title == none {
+      figure
+    } else {
+      grid(
+        columns: (1fr,),
+        rows: (auto, 1fr),
+        text(size: 44pt, fill: palette.structure, weight: "bold")[#title],
+        figure,
+      )
+    }
   ]
 }
 
@@ -622,6 +377,9 @@
   name: "section",
   note-style: poster-portrait-note-style-defaults,
 ) = {
+  if type(section) != dictionary {
+    poster-portrait-takeaway-theme-error(name + " must be a dictionary")
+  }
   let resolved-note-style = poster-portrait-resolve-style(
     section.at("note-style", default: (:)),
     note-style,
@@ -638,21 +396,12 @@
   let note-width = section.at("note-width", default: 0.82fr)
   let figure-cell = poster-portrait-figure-box(figure, palette, title: title)
   let note-cell = poster-portrait-note-panel(note, palette, style: resolved-note-style)
-  let columns = if side == left {
-    (figure-width, note-width)
-  } else {
-    (note-width, figure-width)
-  }
-  let cells = if side == left {
-    (figure-cell, note-cell)
-  } else {
-    (note-cell, figure-cell)
-  }
+  let ordered(figure, note) = if side == left { (figure, note) } else { (note, figure) }
   box(width: 100%, height: 100%)[
     #grid(
-      columns: columns,
+      columns: ordered(figure-width, note-width),
       gutter: poster-portrait-spacing,
-      ..cells,
+      ..ordered(figure-cell, note-cell),
     )
   ]
 }
@@ -692,7 +441,7 @@
   }
 }
 
-#let poster-portrait-resolve-sections(sections) = {
+#let poster-portrait-figure-rows(sections, palette, note-style: poster-portrait-note-style-defaults) = {
   if sections == auto or sections == none {
     poster-portrait-takeaway-theme-error("sections is required")
   }
@@ -702,12 +451,13 @@
   if sections.len() < 2 {
     poster-portrait-takeaway-theme-error("sections must contain at least two items")
   }
-  for (index, section) in sections.enumerate() {
-    if type(section) != dictionary {
-      poster-portrait-takeaway-theme-error("sections.at(" + str(index) + ") must be a dictionary")
-    }
-  }
-  sections
+  sections.enumerate().map(((index, section)) => poster-portrait-figure-row(
+    section,
+    palette,
+    default-side: if calc.even(index) { left } else { right },
+    name: "sections.at(" + str(index) + ")",
+    note-style: note-style,
+  ))
 }
 
 #let poster-portrait-resolve-figure-heights(figure-heights, section-count) = {
@@ -721,24 +471,6 @@
   } else {
     poster-portrait-takeaway-theme-error("figure-heights must be auto or an array")
   }
-}
-
-#let poster-portrait-section-default-side(index) = {
-  if calc.rem(index, 2) == 0 { left } else { right }
-}
-
-#let poster-portrait-figure-rows(sections, palette, note-style: poster-portrait-note-style-defaults) = {
-  let rows = ()
-  for (index, section) in sections.enumerate() {
-    rows.push(poster-portrait-figure-row(
-      section,
-      palette,
-      default-side: poster-portrait-section-default-side(index),
-      name: "sections.at(" + str(index) + ")",
-      note-style: note-style,
-    ))
-  }
-  rows
 }
 
 #let poster-portrait-takeaway(
@@ -771,9 +503,8 @@
     let resolved-headline-detail = poster-portrait-required-content(headline-detail, "headline-detail")
     let resolved-conclusion-takeaway = poster-portrait-required-content(conclusion-takeaway, "conclusion-takeaway")
     let resolved-conclusion-detail = poster-portrait-required-content(conclusion-detail, "conclusion-detail")
-    let resolved-sections = poster-portrait-resolve-sections(sections)
-    let resolved-figure-heights = poster-portrait-resolve-figure-heights(figure-heights, resolved-sections.len())
-    let figure-rows = poster-portrait-figure-rows(resolved-sections, resolved-palette, note-style: resolved-note-style)
+    let figure-rows = poster-portrait-figure-rows(sections, resolved-palette, note-style: resolved-note-style)
+    let resolved-figure-heights = poster-portrait-resolve-figure-heights(figure-heights, figure-rows.len())
     block(width: 100%, height: 100%)[
       #grid(
         columns: (1fr,),
@@ -808,71 +539,5 @@
         poster-portrait-footer(resolved, resolved-palette, footer: footer, acknowledgements: acknowledgements, style: resolved-footer-style),
       )
     ]
-  }
-}
-
-#let _format-poster-citation(key, entry, text-font) = {
-  let kind = if entry.kind == none { none } else { entry.kind.trim() }
-  let author = if entry.author == none { none } else { entry.author.trim() }
-  let title = if entry.title == none { none } else { poster-normalize-title(entry.title) }
-  let journal-name = if entry.journal == none { none } else { entry.journal.trim() }
-  let volume = if entry.volume == none { none } else { entry.volume.trim() }
-  let year = if entry.year == none { none } else { entry.year.trim() }
-  let authors = if author == none or author == "" {
-    ()
-  } else {
-    author.split(" and ").map(part => part.trim()).filter(part => part != "")
-  }
-  if authors.len() == 0 {
-    poster-cite-error("entry `" + key + "` is missing one of: author, year")
-  }
-  let author-label = poster-author-label(authors)
-  let is-article = kind != none and kind.match(regex("(?i)^article$")) != none
-  let is-book = kind != none and kind.match(regex("(?i)^book$")) != none
-  if is-article {
-    if journal-name == none or journal-name == "" or year == none or year == "" {
-      poster-cite-error("entry `" + key + "` is missing one of: author, journal, year")
-    }
-    let journal = poster-italicized-citation-text(poster-display-journal(journal-name), text-font)
-    if volume == none or volume == "" {
-      [#author-label, #journal (#year)]
-    } else {
-      [#author-label, #journal, #strong[#volume] (#year)]
-    }
-  } else {
-    if title == none or title == "" or year == none or year == "" {
-      poster-cite-error("entry `" + key + "` is missing one of: author, title, year")
-    }
-    if is-book {
-      [#author-label, #poster-italicized-citation-text(title, text-font) (#year)]
-    } else {
-      [#author-label, #title (#year)]
-    }
-  }
-}
-
-#let poster-cite(key, config: none) = context {
-  let resolved = _current-poster-config(config)
-  let path = resolved.bibliography
-  if path == none {
-    poster-cite-error("metadata.bibliography is not set")
-  }
-  let entry = poster-citation-entry(key, path)
-  if entry == none {
-    poster-cite-error("entry not found for key `" + key + "` in `" + path + "`")
-  }
-  _format-poster-citation(key, entry, resolved.at("text-font"))
-}
-
-#let poster-citation-ref(it, config: none) = {
-  let resolved = poster-config(overrides: config)
-  let path = resolved.bibliography
-  if path == none { return it }
-  let key = str(it.target)
-  let entry = poster-citation-entry(key, path)
-  if entry == none {
-    it
-  } else {
-    _format-poster-citation(key, entry, resolved.at("text-font"))
   }
 }

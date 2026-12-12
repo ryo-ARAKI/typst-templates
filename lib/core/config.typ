@@ -1,11 +1,10 @@
 #import "tokens.typ": document-defaults, slide-defaults, poster-defaults
 #import "metadata.typ": normalize-metadata
 
-#let merge-config(base, overrides: none) = {
-  let patch = if overrides == none { (:)} else { overrides }
-  base + patch
+#let _resolve-config(defaults, overrides: none) = {
+  normalize-metadata(if overrides == none { defaults } else { defaults + overrides })
 }
 
-#let document-config(overrides: none) = normalize-metadata(merge-config(document-defaults, overrides: overrides))
-#let slide-config(overrides: none) = normalize-metadata(merge-config(slide-defaults, overrides: overrides))
-#let poster-config(overrides: none) = normalize-metadata(merge-config(poster-defaults, overrides: overrides))
+#let document-config = _resolve-config.with(document-defaults)
+#let slide-config = _resolve-config.with(slide-defaults)
+#let poster-config = _resolve-config.with(poster-defaults)
